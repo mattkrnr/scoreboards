@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scoreboards</title>
+<meta name="theme-color" content="#17120f">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☕</text></svg>">
+<style>
+  :root {
+    --bg: #17120f; --panel: #221a15; --panel-2: #2b211b; --line: #3a2d24;
+    --text: #f3ebe4; --muted: #a8988b; --accent: #e8a64a; --accent-2: #c9783a;
+    --gold: #f2c14e; --silver: #c9cfd6; --bronze: #d08a5a;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { padding: max(16px, env(safe-area-inset-top)) 16px 48px; }
+  main { max-width: 720px; margin: 0 auto; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 8px 0 20px; }
+  h1 { font-size: 28px; margin: 0; letter-spacing: -0.02em; }
+  h1 span { color: var(--accent); }
+  .updated { color: var(--muted); font-size: 13px; }
+  .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 16px; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: none; border: 1px solid var(--line); background: var(--panel); color: var(--text);
+    padding: 8px 14px; border-radius: 999px; font: inherit; font-size: 15px; cursor: pointer; }
+  .tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #1d140d; font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+  .card h2 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  .countdown { display: inline-flex; gap: 6px; align-items: center; background: var(--panel-2);
+    border-radius: 999px; padding: 4px 10px; font-size: 13px; color: var(--accent); margin-top: 2px; }
+  ol.rank { list-style: none; margin: 0; padding: 0; }
+  ol.rank li { display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: 10px;
+    padding: 10px 0; border-top: 1px solid var(--line); position: relative; }
+  ol.rank li:first-child { border-top: 0; }
+  .pos { font-weight: 700; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+  .pos.medal { font-size: 22px; }
+  .who { min-width: 0; }
+  .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { height: 6px; background: var(--panel-2); border-radius: 99px; margin-top: 6px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
+  li.first .bar i { background: linear-gradient(90deg, #d9a53a, var(--gold)); }
+  .pts { font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .empty { color: var(--muted); text-align: center; padding: 24px 0; }
+  h3 { font-size: 16px; margin: 0 0 10px; }
+  .fame { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { background: var(--panel-2); border-radius: 999px; padding: 6px 12px; font-size: 14px; }
+  .chip b { color: var(--gold); }
+  details.week { border-top: 1px solid var(--line); padding: 10px 0; }
+  details.week:first-of-type { border-top: 0; }
+  details.week summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 10px; }
+  details.week summary::-webkit-details-marker { display: none; }
+  .date { color: var(--muted); font-size: 14px; flex: none; }
+  .winner { font-weight: 600; text-align: right; }
+  details.week ol { margin: 10px 0 0; padding-left: 22px; color: var(--muted); font-size: 14px; }
+  details.week ol b { color: var(--text); font-weight: 600; }
+  .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; margin-left: 6px; }
+  .banner { background: #3a2a12; border: 1px solid #6b4a1c; color: #f5d9a8; border-radius: 12px; padding: 10px 14px; font-size: 14px; margin-bottom: 16px; }
+  .error { background: #3a1616; border-color: #6b2a2a; color: #f5c0c0; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 28px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Score<span>boards</span></h1>
+    <div class="updated" id="updated"></div>
+  </header>
+  <div id="banner"></div>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+  <section id="view"></section>
+  <footer>View only · scores change in Discord</footer>
+</main>
+
+<script>
+// ---- config: the publishable key is designed to be public; the database only allows reads. ----
+const SUPABASE_URL = "https://lvaxrikegqknfkzrvmbr.supabase.co";
+const SUPABASE_KEY = "sb_publishable_A_Mn1IHTHj8uV_e2ut0LXw_wGg8qfsA";
+const REFRESH_MS = 60_000;
+
+const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const DEMO = new URLSearchParams(location.search).has("demo");
+const state = { boards: [], scores: [], history: [], selected: null };
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const fmt = (n) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
+const hour12 = (h) => `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? "AM" : "PM"}`;
+
+async function rest(path) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: SUPABASE_KEY } });
+  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  return res.json();
+}
+
+async function load() {
+  try {
+    if (DEMO) Object.assign(state, demoData());
+    else {
+      const [boards, scores, history] = await Promise.all([
+        rest("sb_boards?select=id,name,reset_weekday,reset_hour,reset_tz,award_board_id,last_reset_at&order=name"),
+        rest("sb_scores?select=board_id,user_id,display_name,points"),
+        rest("sb_history?select=id,board_id,reset_at,automatic,standings,winners&order=reset_at.desc&limit=300"),
+      ]);
+      Object.assign(state, { boards, scores, history });
+    }
+    $("banner").innerHTML = DEMO ? `<div class="banner">Demo mode: sample data, not your real boards.</div>` : "";
+    $("updated").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    if (!state.boards.some((b) => b.id === state.selected)) state.selected = defaultBoard()?.id ?? null;
+    render();
+  } catch (err) {
+    console.error(err);
+    $("banner").innerHTML = `<div class="banner error">Couldn't load the boards right now. Retrying soon.</div>`;
+  }
+}
+
+// Board with an auto reset first (the "weekly" board), otherwise the first one.
+function defaultBoard() {
+  const fromHash = decodeURIComponent(location.hash.slice(1)).toLowerCase();
+  return state.boards.find((b) => b.name.toLowerCase() === fromHash)
+    ?? state.boards.find((b) => b.reset_weekday !== null) ?? state.boards[0];
+}
+
+function ranked(rows) {
+  const sorted = [...rows].map((r) => ({ ...r, points: Number(r.points) }))
+    .sort((a, b) => b.points - a.points || String(a.display_name).localeCompare(String(b.display_name)));
+  let rank = 0;
+  return sorted.map((r, i) => {
+    if (i === 0 || r.points !== sorted[i - 1].points) rank = i + 1;
+    return { ...r, rank };
+  });
+}
+
+// Next scheduled reset, found by stepping hour by hour in the board's time zone (DST-safe).
+function nextReset(board) {
+  if (board.reset_weekday === null) return null;
+  const f = new Intl.DateTimeFormat("en-US", { timeZone: board.reset_tz, weekday: "long", hour: "numeric", hourCycle: "h23" });
+  const t = new Date(); t.setMinutes(0, 0, 0);
+  for (let i = 1; i <= 8 * 24; i++) {
+    const d = new Date(t.getTime() + i * 3600_000);
+    const p = Object.fromEntries(f.formatToParts(d).map((x) => [x.type, x.value]));
+    if (DAYS.indexOf(p.weekday) === board.reset_weekday && Number(p.hour) % 24 === board.reset_hour) return d;
+  }
+  return null;
+}
+
+function countdown(to) {
+  const ms = to - Date.now();
+  if (ms <= 0) return "resetting now";
+  const d = Math.floor(ms / 86_400_000), h = Math.floor(ms / 3_600_000) % 24, m = Math.floor(ms / 60_000) % 60;
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
+}
+
+function render() {
+  $("tabs").innerHTML = state.boards.map((b) =>
+    `<button class="tab" role="tab" aria-selected="${b.id === state.selected}" data-id="${b.id}">${esc(b.name)}</button>`).join("");
+
+  const board = state.boards.find((b) => b.id === state.selected);
+  if (!board) {
+    $("view").innerHTML = `<div class="card empty">No scoreboards yet. Create one in Discord with <b>/create</b>.</div>`;
+    return;
+  }
+
+  const rows = ranked(state.scores.filter((s) => s.board_id === board.id));
+  const max = Math.max(1, ...rows.map((r) => r.points));
+  const medals = ["🥇","🥈","🥉"];
+  const next = nextReset(board);
+  const awardBoard = state.boards.find((b) => b.id === board.award_board_id);
+
+  const schedule = next
+    ? `Resets ${DAYS[board.reset_weekday]}s at ${hour12(board.reset_hour)}${awardBoard ? ` · winner gets +1 on ${esc(awardBoard.name)}` : ""}`
+    : "No automatic reset";
+
+  const list = rows.length ? `<ol class="rank">${rows.map((r) => `
+      <li class="${r.rank === 1 && r.points > 0 ? "first" : ""}">
+        <span class="pos ${r.rank <= 3 && r.points > 0 ? "medal" : ""}">${r.rank <= 3 && r.points > 0 ? medals[r.rank - 1] : r.rank}</span>
+        <div class="who"><div class="name">${esc(r.display_name || "Unknown")}</div>
+          <div class="bar"><i style="width:${Math.max(0, r.points) / max * 100}%"></i></div></div>
+        <span class="pts">${fmt(r.points)}</span>
+      </li>`).join("")}</ol>`
+    : `<div class="empty">No one on this board yet.</div>`;
+
+  const past = state.history.filter((h) => h.board_id === board.id);
+  const hallOfFame = winCounts(past);
+  // Boards that award into this one (e.g. championship) get a hall of fame from the feeder board's wins.
+  const feeders = state.boards.filter((b) => b.award_board_id === board.id);
+  const feederFame = feeders.length ? winCounts(state.history.filter((h) => feeders.some((f) => f.id === h.board_id))) : [];
+
+  $("view").innerHTML = `
+    <div class="card">
+      <h2>${esc(board.name)}</h2>
+      <p class="sub">${schedule}</p>
+      ${next ? `<span class="countdown" data-next="${next.getTime()}">⏳ next reset in ${countdown(next)}</span>` : ""}
+      <div style="height:12px"></div>
+      ${list}
+    </div>
+    ${fameCard(feeders.length ? `Weekly wins on ${feeders.map((f) => esc(f.name)).join(", ")}` : "Weekly wins", feeders.length ? feederFame : hallOfFame)}
+    ${historyCard(board, past)}`;
+}
+
+function winCounts(entries) {
+  const counts = new Map();
+  for (const h of entries) for (const id of h.winners) {
+    const name = h.standings.find((s) => s.user_id === id)?.display_name ?? "Unknown";
+    const c = counts.get(id) ?? { name, wins: 0 };
+    c.wins++; counts.set(id, c);
+  }
+  return [...counts.values()].sort((a, b) => b.wins - a.wins || a.name.localeCompare(b.name));
+}
+
+function fameCard(title, fame) {
+  if (!fame.length) return "";
+  return `<div class="card"><h3>🏆 ${title}</h3><div class="fame">${
+    fame.map((f) => `<span class="chip">${esc(f.name)} <b>×${f.wins}</b></span>`).join("")}</div></div>`;
+}
+
+function historyCard(board, past) {
+  if (!past.length && board.reset_weekday === null) return "";
+  if (!past.length) return `<div class="card"><h3>📜 Past weeks</h3><div class="empty">No resets yet. Results show up here after the first one.</div></div>`;
+  const weeks = past.slice(0, 30).map((h) => {
+    const when = new Date(h.reset_at).toLocaleDateString("en-US", { timeZone: board.reset_tz, month: "short", day: "numeric", year: "numeric" });
+    const names = h.winners.map((id) => h.standings.find((s) => s.user_id === id)?.display_name ?? "Unknown");
+    const top = h.standings.slice(0, 10).map((s) => `<li><b>${esc(s.display_name || "Unknown")}</b>: ${fmt(s.points)}</li>`).join("");
+    return `<details class="week"><summary>
+        <span class="date">${when}${h.automatic ? "" : '<span class="tag">manual</span>'}</span>
+        <span class="winner">${names.length ? "👑 " + names.map(esc).join(" & ") : "No winner"}</span>
+      </summary><ol>${top || "<li>Empty</li>"}</ol></details>`;
+  }).join("");
+  return `<div class="card"><h3>📜 Past weeks</h3>${weeks}</div>`;
+}
+
+$("tabs").addEventListener("click", (e) => {
+  const btn = e.target.closest(".tab");
+  if (!btn) return;
+  state.selected = Number(btn.dataset.id);
+  const b = state.boards.find((x) => x.id === state.selected);
+  history.replaceState(null, "", "#" + encodeURIComponent(b.name));
+  render();
+});
+
+setInterval(() => document.querySelectorAll(".countdown").forEach((el) =>
+  el.textContent = "⏳ next reset in " + countdown(Number(el.dataset.next))), 30_000);
+
+function demoData() {
+  const people = [["1","Matt"],["2","Jake"],["3","Priya"],["4","Dev"],["5","Alex"],["6","Sam"]];
+  const boards = [
+    { id: 1, name: "caffeination", reset_weekday: 0, reset_hour: 23, reset_tz: "America/New_York", award_board_id: 2, last_reset_at: null },
+    { id: 2, name: "championship", reset_weekday: null, reset_hour: null, reset_tz: "America/New_York", award_board_id: null, last_reset_at: null },
+  ];
+  const pts = [7, 12, 9, 12, 3, 5];
+  const champ = [2, 3, 1, 1, 0, 1];
+  const scores = people.flatMap(([id, name], i) => [
+    { board_id: 1, user_id: id, display_name: name, points: pts[i] },
+    { board_id: 2, user_id: id, display_name: name, points: champ[i] },
+  ]);
+  const history = [3, 2, 1, 0].map((w, i) => {
+    const standings = people.map(([id, name], j) => ({ user_id: id, display_name: name, points: (j * 7 + w * 5) % 13 }))
+      .sort((a, b) => b.points - a.points);
+    const top = standings[0].points;
+    return { id: i, board_id: 1, reset_at: new Date(Date.now() - (i + 1) * 7 * 86_400_000).toISOString(), automatic: i !== 2,
+      standings, winners: standings.filter((s) => s.points === top).map((s) => s.user_id) };
+  });
+  return { boards, scores, history };
+}
+
+load();
+setInterval(load, REFRESH_MS);
+</script>
+</body>
+</html>
