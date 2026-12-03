@@ -24,8 +24,14 @@
   .back { color: var(--muted); text-decoration: none; margin-right: 10px; font-weight: 400; }
   .back:hover { color: var(--accent); }
   .updated { color: var(--muted); font-size: 13px; }
-  .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 16px; scrollbar-width: none; }
-  .tabs::-webkit-scrollbar { display: none; }
+  .tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+  .tabs .divider { width: 1px; align-self: stretch; background: var(--line); margin: 4px; }
+  @media (max-width: 480px) {
+    .tabs .tab { font-size: 13px; padding: 6px 11px; }
+    .tabs { gap: 6px; }
+    /* On phones the divider becomes a thin line between the rows instead of a pipe. */
+    .tabs .divider { flex-basis: 100%; width: auto; height: 1px; margin: 2px 0; }
+  }
   .tab { flex: none; border: 1px solid var(--line); background: var(--panel); color: var(--text);
     padding: 8px 14px; border-radius: 999px; font: inherit; font-size: 15px; cursor: pointer; }
   .tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #1d140d; font-weight: 600; }
@@ -160,8 +166,12 @@ function countdown(to) {
 }
 
 function render() {
-  $("tabs").innerHTML = state.boards.map((b) =>
-    `<button class="tab" role="tab" aria-selected="${b.id === state.selected}" data-id="${b.id}">${esc(b.name)}</button>`).join("");
+  const tab = (b) =>
+    `<button class="tab" role="tab" aria-selected="${b.id === state.selected}" data-id="${b.id}">${esc(b.name)}</button>`;
+  const { linked, others } = groupBoards(state.boards);
+  $("tabs").innerHTML = linked.map(tab).join("") +
+    (linked.length && others.length ? `<span class="divider" aria-hidden="true"></span>` : "") +
+    others.map(tab).join("");
 
   const board = state.boards.find((b) => b.id === state.selected);
   if (!board) {
@@ -204,6 +214,20 @@ function render() {
     </div>
     ${fameCard(feeders.length ? `Weekly wins on ${feeders.map((f) => esc(f.name)).join(", ")}` : "Weekly wins", feeders.length ? feederFame : hallOfFame)}
     ${historyCard(board, past)}`;
+}
+
+// Weekly boards (auto reset) and the boards they award into come first, each feeder followed by its
+// award board (e.g. caffeination, caffeination-championships). Everything else follows, A to Z.
+function groupBoards(boards) {
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+  const linked = [];
+  for (const b of boards.filter((x) => x.reset_weekday !== null || x.award_board_id !== null).sort(byName)) {
+    if (!linked.includes(b)) linked.push(b);
+    const award = boards.find((x) => x.id === b.award_board_id);
+    if (award && !linked.includes(award)) linked.push(award);
+  }
+  const others = boards.filter((b) => !linked.includes(b)).sort(byName);
+  return { linked, others };
 }
 
 function winCounts(entries) {
