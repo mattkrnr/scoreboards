@@ -16,12 +16,12 @@ revoke execute on function public.sb_check_cron_secret(text) from public, anon, 
 grant execute on function public.sb_check_cron_secret(text) to service_role;
 
 select cron.schedule(
-  'scoreboard-auto-reset',
+  'wwg-auto-reset',
   '5 * * * *',
   $$
   select net.http_post(
     url := (select decrypted_secret from vault.decrypted_secrets where name = 'sb_project_url')
-           || '/functions/v1/scoreboard-bot/cron',
+           || '/functions/v1/wwg-bot/cron',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
       'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'sb_cron_secret')),
@@ -33,6 +33,6 @@ select cron.schedule(
 
 -- Register (or re-register) slash commands from the SQL editor, then check net._http_response:
 -- select net.http_get(
---   url := (select decrypted_secret from vault.decrypted_secrets where name = 'sb_project_url') || '/functions/v1/scoreboard-bot/register',
+--   url := (select decrypted_secret from vault.decrypted_secrets where name = 'sb_project_url') || '/functions/v1/wwg-bot/register',
 --   params := jsonb_build_object('secret', (select decrypted_secret from vault.decrypted_secrets where name = 'sb_cron_secret')),
 --   timeout_milliseconds := 15000);

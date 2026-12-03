@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Scoreboards</title>
+<title>WWG Bot</title>
 <meta name="theme-color" content="#17120f">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☕</text></svg>">
 <style>
@@ -68,6 +68,10 @@
   .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; margin-left: 6px; }
   .banner { background: #3a2a12; border: 1px solid #6b4a1c; color: #f5d9a8; border-radius: 12px; padding: 10px 14px; font-size: 14px; margin-bottom: 16px; }
   .error { background: #3a1616; border-color: #6b2a2a; color: #f5c0c0; }
+  .bigquote { margin: 6px 0 14px; padding: 4px 0 4px 14px; border-left: 3px solid var(--accent); font-size: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .qrow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .qrow:first-of-type { border-top: 0; }
+  .qtext { white-space: pre-wrap; overflow-wrap: anywhere; }
   footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 28px; }
   footer a { color: var(--accent); }
 </style>
@@ -75,13 +79,13 @@
 <body>
 <main>
   <header>
-    <h1><a class="back" id="back" href="/" aria-label="Back to Matt's Apps" hidden>←</a>Score<span>boards</span></h1>
+    <h1><a class="back" id="back" href="/" aria-label="Back to Matt's Apps" hidden>←</a>WWG <span>Bot</span></h1>
     <div class="updated" id="updated"></div>
   </header>
   <div id="banner"></div>
   <nav class="tabs" id="tabs" role="tablist"></nav>
   <section id="view"></section>
-  <footer>View only · scores change in Discord · <a href="help.html" id="helpLink">How it works</a></footer>
+  <footer>View only · changes happen in Discord · <a href="help.html" id="helpLink">How it works</a></footer>
 </main>
 
 <script>
@@ -94,7 +98,8 @@ const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Satur
 const DEMO = new URLSearchParams(location.search).has("demo");
 // Opened from the Matt's Apps homepage: show a back arrow (the param stays so reloads keep it).
 if (new URLSearchParams(location.search).get("from") === "home") { document.getElementById("back").hidden = false; document.getElementById("helpLink").href = "help.html?from=home"; }
-const state = { boards: [], scores: [], history: [], selected: null };
+const state = { boards: [], scores: [], history: [], quotes: [], selected: null, pick: null };
+const QUOTES = "quotes"; // selected === QUOTES shows the quote book
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -111,16 +116,17 @@ async function load() {
   try {
     if (DEMO) Object.assign(state, demoData());
     else {
-      const [boards, scores, history] = await Promise.all([
+      const [boards, scores, history, quotes] = await Promise.all([
         rest("sb_boards?select=id,name,reset_weekday,reset_hour,reset_tz,award_board_id,last_reset_at&order=name"),
         rest("sb_scores?select=board_id,user_id,display_name,points"),
         rest("sb_history?select=id,board_id,reset_at,automatic,standings,winners&order=reset_at.desc&limit=300"),
+        rest("sb_quotes?select=id,text,created_at&order=created_at.desc"),
       ]);
-      Object.assign(state, { boards, scores, history });
+      Object.assign(state, { boards, scores, history, quotes });
     }
     $("banner").innerHTML = DEMO ? `<div class="banner">Demo mode: sample data, not your real boards.</div>` : "";
     $("updated").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    if (!state.boards.some((b) => b.id === state.selected)) state.selected = defaultBoard()?.id ?? null;
+    if (state.selected !== QUOTES && !state.boards.some((b) => b.id === state.selected)) state.selected = defaultBoard()?.id ?? null;
     render();
   } catch (err) {
     console.error(err);
@@ -131,6 +137,7 @@ async function load() {
 // Board with an auto reset first (the "weekly" board), otherwise the first one.
 function defaultBoard() {
   const fromHash = decodeURIComponent(location.hash.slice(1)).toLowerCase();
+  if (fromHash === QUOTES && !state.boards.some((b) => b.name.toLowerCase() === QUOTES)) return { id: QUOTES };
   return state.boards.find((b) => b.name.toLowerCase() === fromHash)
     ?? state.boards.find((b) => b.reset_weekday !== null) ?? state.boards[0];
 }
@@ -171,8 +178,10 @@ function render() {
   const { linked, others } = groupBoards(state.boards);
   $("tabs").innerHTML = linked.map(tab).join("") +
     (linked.length && others.length ? `<span class="divider" aria-hidden="true"></span>` : "") +
-    others.map(tab).join("");
+    others.map(tab).join("") +
+    (state.boards.length ? `<span class="divider" aria-hidden="true"></span>` : "") + `<button class="tab" role="tab" aria-selected="${state.selected === QUOTES}" data-id="${QUOTES}">💬 Quotes</button>`;
 
+  if (state.selected === QUOTES) { $("view").innerHTML = quotesView(); return; }
   const board = state.boards.find((b) => b.id === state.selected);
   if (!board) {
     $("view").innerHTML = `<div class="card empty">No scoreboards yet. Create one in Discord with <b>/create</b>.</div>`;
@@ -261,9 +270,36 @@ function historyCard(board, past) {
   return `<div class="card"><h3>📜 Past weeks</h3>${weeks}</div>`;
 }
 
+function quotesView() {
+  const quotes = state.quotes;
+  if (!quotes.length) return `<div class="card empty">No quotes yet. Save one in Discord with <b>/addquote</b>.</div>`;
+  if (!quotes.some((q) => q.id === state.pick)) state.pick = quotes[Math.floor(Math.random() * quotes.length)].id;
+  const pick = quotes.find((q) => q.id === state.pick);
+  const when = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return `
+    <div class="card">
+      <h3>🎲 Random quote</h3>
+      <blockquote class="bigquote">${esc(pick.text)}</blockquote>
+      <button class="tab" id="another">Another one</button>
+    </div>
+    <div class="card"><h3>💬 All quotes <span class="date">(${quotes.length})</span></h3>
+      ${quotes.map((q) => `<div class="qrow"><div class="qtext">${esc(q.text)}</div><span class="date">${when(q.created_at)}</span></div>`).join("")}
+    </div>`;
+}
+
+$("view").addEventListener("click", (e) => {
+  if (e.target.id !== "another" || state.quotes.length < 2) return;
+  const others = state.quotes.filter((q) => q.id !== state.pick);
+  state.pick = others[Math.floor(Math.random() * others.length)].id;
+  render();
+});
+
 $("tabs").addEventListener("click", (e) => {
   const btn = e.target.closest(".tab");
   if (!btn) return;
+  if (btn.dataset.id === QUOTES) {
+    state.selected = QUOTES; history.replaceState(null, "", "#" + QUOTES); render(); return;
+  }
   state.selected = Number(btn.dataset.id);
   const b = state.boards.find((x) => x.id === state.selected);
   history.replaceState(null, "", "#" + encodeURIComponent(b.name));
@@ -292,7 +328,9 @@ function demoData() {
     return { id: i, board_id: 1, reset_at: new Date(Date.now() - (i + 1) * 7 * 86_400_000).toISOString(), automatic: i !== 2,
       standings, winners: standings.filter((s) => s.points === top).map((s) => s.user_id) };
   });
-  return { boards, scores, history };
+  const quotes = ["i'm not even tired -Jake", "that's not a bug, it's a feature -Priya", "one more game\n-Dev, 2am"]
+    .map((text, i) => ({ id: i + 1, text, created_at: new Date(Date.now() - i * 86_400_000).toISOString() }));
+  return { boards, scores, history, quotes };
 }
 
 load();

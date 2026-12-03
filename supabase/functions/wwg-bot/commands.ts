@@ -10,7 +10,7 @@ const DAY_CHOICES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Fr
   .map((d, i) => ({ name: d, value: i }));
 
 export const COMMANDS = [
-  { name: "help", description: "How to use the scoreboard bot" },
+  { name: "help", description: "How to use the WWG bot" },
   { name: "create", description: "Create a scoreboard",
     options: [{ type: 3, name: "name", description: "Scoreboard name", required: true, max_length: 50 }] },
   { name: "list", description: "List all scoreboards in this server" },
@@ -49,4 +49,7 @@ export const COMMANDS = [
     board(), { type: 4, name: "count", description: "How many past resets (default 5)", min_value: 1, max_value: 15 }] },
   { name: "stats", description: "A member's points on every board and weekly wins",
     options: [{ type: 6, name: "user", description: "Defaults to you" }] },
+  { name: "addquote", description: "Save a quote to the quote book",
+    options: [{ type: 3, name: "text", description: 'The quote, with who said it, e.g. "hello -Alex"', required: true, max_length: 1000 }] },
+  { name: "quote", description: "Post a random quote from the quote book" },
 ];

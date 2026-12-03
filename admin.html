@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Scoreboards · Admin</title>
+<title>WWG Bot · Admin</title>
 <meta name="theme-color" content="#17120f">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔧</text></svg>">
 <style>
@@ -60,6 +60,9 @@
   .login { max-width: 360px; margin: 40px auto; }
   .login input { width: 100%; margin: 12px 0; }
   .login button { width: 100%; }
+  .quote { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .quote:first-of-type { border-top: 0; }
+  .qtext { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 2px; }
   [hidden] { display: none !important; }
   @media (max-width: 480px) {
     .tabs .tab { font-size: 13px; padding: 6px 11px; }
@@ -74,7 +77,7 @@
 <body>
 <main>
   <header>
-    <h1>Score<span>boards</span> admin</h1>
+    <h1>WWG <span>Bot</span> admin</h1>
     <button class="ghost" id="logout" hidden>Log out</button>
   </header>
 
@@ -104,9 +107,9 @@
 <div id="toast" role="status"></div>
 
 <script>
-const API = "https://lvaxrikegqknfkzrvmbr.supabase.co/functions/v1/scoreboard-bot/admin";
+const API = "https://lvaxrikegqknfkzrvmbr.supabase.co/functions/v1/wwg-bot/admin";
 const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-const state = { data: null, selected: null, creating: false };
+const state = { data: null, selected: null, creating: false, quotes: false };
 let password = null;
 
 const $ = (id) => document.getElementById(id);
@@ -182,11 +185,13 @@ function groupBoards(boards) {
 function render() {
   const { boards } = state.data;
   const { linked, others } = groupBoards(boards);
-  const tab = (b) => `<button class="tab" aria-selected="${!state.creating && b.id === state.selected}" data-id="${b.id}">${esc(b.name)}</button>`;
+  const tab = (b) => `<button class="tab" aria-selected="${!state.creating && !state.quotes && b.id === state.selected}" data-id="${b.id}">${esc(b.name)}</button>`;
   $("tabs").innerHTML = linked.map(tab).join("") +
     (linked.length && others.length ? `<span class="divider"></span>` : "") + others.map(tab).join("") +
-    `<button class="tab new" data-new="1">+ New board</button>`;
+    `<button class="tab new" data-new="1">+ New board</button>` +
+    `<span class="divider"></span><button class="tab" data-quotes="1" aria-selected="${state.quotes}">💬 Quotes</button>`;
   $("newCard").hidden = !state.creating;
+  if (state.quotes) { $("boardView").innerHTML = quotesHtml(); return; }
   const board = boards.find((b) => b.id === state.selected);
   $("boardView").innerHTML = state.creating || !board ? (boards.length ? "" : `<p class="muted">No boards yet.</p>`) : boardHtml(board);
 }
@@ -262,11 +267,24 @@ function boardHtml(board) {
   </section>`;
 }
 
+function quotesHtml() {
+  const quotes = state.data.quotes ?? [];
+  const when = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const rows = quotes.map((q) => `<div class="quote" data-quote="${q.id}">
+      <div><div class="qtext">${esc(q.text)}</div>
+        <small class="muted">#${q.id} · ${when(q.created_at)}${q.added_by_name ? ` · added by ${esc(q.added_by_name)}` : ""}</small></div>
+      <button class="danger" data-delquote>Delete</button>
+    </div>`).join("");
+  return `<section class="card"><h2>💬 Quotes <span class="muted">(${quotes.length})</span></h2>
+    ${rows || `<p class="muted">No quotes yet. Add one in Discord with /addquote.</p>`}</section>`;
+}
+
 // ---------- events ----------
 $("tabs").addEventListener("click", (e) => {
   const t = e.target.closest(".tab"); if (!t) return;
-  if (t.dataset.new) { state.creating = true; render(); $("newName").focus(); return; }
-  state.creating = false; state.selected = Number(t.dataset.id); render();
+  if (t.dataset.new) { state.creating = true; state.quotes = false; render(); $("newName").focus(); return; }
+  if (t.dataset.quotes) { state.creating = false; state.quotes = true; render(); return; }
+  state.creating = false; state.quotes = false; state.selected = Number(t.dataset.id); render();
 });
 
 $("newForm").onsubmit = async (e) => {
@@ -293,6 +311,14 @@ view.addEventListener("keydown", (e) => {
 });
 
 view.addEventListener("click", async (e) => {
+  const quoteRow = e.target.matches("[data-delquote]") && e.target.closest(".quote");
+  if (quoteRow) {
+    const text = quoteRow.querySelector(".qtext").textContent;
+    if (!confirm(`Delete this quote?\n\n${text.length > 200 ? text.slice(0, 200) + "…" : text}`)) return;
+    try { await api("delete_quote", { id: Number(quoteRow.dataset.quote) }); toast("Quote deleted"); await reload(); }
+    catch (err) { if (err.message !== "unauthorized") toast(err.message, true); }
+    return;
+  }
   const board = state.data?.boards.find((b) => b.id === state.selected);
   if (!board) return;
   const row = e.target.closest(".row");

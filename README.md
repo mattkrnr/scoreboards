@@ -1,6 +1,6 @@
-# scoreboards
+# wwg-bot
 
-A Discord scoreboard bot (a Scoreboarder replacement) that runs serverless on Supabase, with **weekly auto reset per board**.
+A Discord bot for the group: scoreboards with **weekly auto reset per board** and a **quote book**. Runs serverless on Supabase.
 
 - Everything Scoreboarder does: create, show, list, member add/remove (member, role or position), points add/remove/set (member or role), reset and remove boards, with autocomplete for board names
 - **Auto reset** on a schedule you pick, for **one board only** (e.g. `caffeination` every Sunday 11 PM). Other boards are left alone.
@@ -9,11 +9,12 @@ A Discord scoreboard bot (a Scoreboarder replacement) that runs serverless on Su
 - `/history`: past weeks' results (every reset is saved before scores go to 0)
 - `/stats`: one person's points on every board plus weekly wins
 - `/rename` for boards
+- **Quote book**: `/addquote text:"hello -Alex"` saves a quote, `/quote` posts a random one. Quotes show on the website; delete them on the admin page.
 
 ## How it works
 
 ```
-Discord ──slash command──▶ Supabase Edge Function (supabase/functions/scoreboard-bot) ──▶ Postgres (sb_* tables)
+Discord ──slash command──▶ Supabase Edge Function (supabase/functions/wwg-bot) ──▶ Postgres (sb_* tables)
 pg_cron (hourly) ──────────▶ same function /cron ──▶ resets boards that are due, posts results
 ```
 
@@ -27,8 +28,8 @@ Discord sends commands to a web endpoint, so the bot doesn't need a server that'
 3. On **Bot**, click **Reset Token** and copy the token. Under *Privileged Gateway Intents*, turn on **Server Members Intent**. Role targets like `/points add @Role` need it.
 
 ### 2. Supabase
-1. Run `supabase/migrations/001_scoreboard.sql` in the SQL editor.
-2. Deploy the edge function `scoreboard-bot` with **JWT verification off** (see `supabase/config.toml`).
+1. Run `supabase/migrations/001_scoreboard.sql` and `004_quotes.sql` in the SQL editor.
+2. Deploy the edge function `wwg-bot` with **JWT verification off** (see `supabase/config.toml`).
 3. Under **Edge Functions → Secrets**, add:
    | Name | Value |
    | --- | --- |
@@ -39,11 +40,11 @@ Discord sends commands to a web endpoint, so the bot doesn't need a server that'
 ### 3. Scheduler and commands
 Fill in the project ref in `supabase/migrations/002_cron.sql` and run it. It turns on the hourly scheduler and
 generates the cron secret inside Vault. Then run the commented-out `net.http_get` at the bottom of that file to
-register the slash commands (`select * from net._http_response` should say "Registered 12 commands ✅").
+register the slash commands (`select * from net._http_response` should say "Registered 14 commands ✅").
 
 ### 4. Connect Discord to the function
 1. In the Developer Portal → **General Information**, set **Interactions Endpoint URL** to
-   `https://<project-ref>.supabase.co/functions/v1/scoreboard-bot` and save. Discord pings it to check the signature.
+   `https://<project-ref>.supabase.co/functions/v1/wwg-bot` and save. Discord pings it to check the signature.
 2. Invite the bot:
    `https://discord.com/oauth2/authorize?client_id=<APP_ID>&scope=bot+applications.commands&permissions=19456`
    (View Channels + Send Messages + Embed Links)
@@ -75,4 +76,4 @@ Setup:
 3. If the bot lives in a different Supabase project, update `SUPABASE_URL` / `SUPABASE_KEY` at the top of the script
    (use the project's *publishable* key, which is safe to put in a web page).
 
-Link a specific board with `#name`, e.g. `…/scoreboards/#caffeination`. `help.html` explains the commands for everyone in the server.
+Link a specific board with `#name`, e.g. `…/wwg-bot/#caffeination`. `help.html` explains the commands for everyone in the server.
