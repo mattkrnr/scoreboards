@@ -30,6 +30,10 @@
   button.primary { background: var(--accent); border-color: var(--accent); color: #1d140d; font-weight: 600; }
   button.danger { color: var(--danger); border-color: #5a2a26; }
   button.ghost { background: none; border-color: transparent; color: var(--muted); }
+  .sections { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 4px; margin-bottom: 16px; }
+  .sections button { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; padding: 10px; border-radius: 10px; cursor: pointer; }
+  .sections button[aria-selected="true"] { background: var(--panel-2); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
   .tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
   .tab { border-radius: 999px; padding: 7px 13px; font-size: 15px; }
   .tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #1d140d; font-weight: 600; }
@@ -91,6 +95,7 @@
   </section>
 
   <div id="app" hidden>
+    <nav class="sections" id="sections"></nav>
     <nav class="tabs" id="tabs"></nav>
 
     <section class="card" id="newCard" hidden>
@@ -188,9 +193,12 @@ function render() {
   const tab = (b) => `<button class="tab" aria-selected="${!state.creating && !state.quotes && b.id === state.selected}" data-id="${b.id}">${esc(b.name)}</button>`;
   $("tabs").innerHTML = linked.map(tab).join("") +
     (linked.length && others.length ? `<span class="divider"></span>` : "") + others.map(tab).join("") +
-    `<button class="tab new" data-new="1">+ New board</button>` +
-    `<span class="divider"></span><button class="tab" data-quotes="1" aria-selected="${state.quotes}">💬 Quotes</button>`;
-  $("newCard").hidden = !state.creating;
+    `<button class="tab new" data-new="1">+ New board</button>`;
+  $("sections").innerHTML =
+    `<button data-section="boards" aria-selected="${!state.quotes}">📊 Scoreboards</button>` +
+    `<button data-section="quotes" aria-selected="${state.quotes}">💬 Quotes</button>`;
+  $("tabs").hidden = state.quotes;
+  $("newCard").hidden = !state.creating || state.quotes;
   if (state.quotes) { $("boardView").innerHTML = quotesHtml(); return; }
   const board = boards.find((b) => b.id === state.selected);
   $("boardView").innerHTML = state.creating || !board ? (boards.length ? "" : `<p class="muted">No boards yet.</p>`) : boardHtml(board);
@@ -280,10 +288,14 @@ function quotesHtml() {
 }
 
 // ---------- events ----------
+$("sections").addEventListener("click", (e) => {
+  const s = e.target.closest("[data-section]"); if (!s) return;
+  state.quotes = s.dataset.section === "quotes"; state.creating = false; render();
+});
+
 $("tabs").addEventListener("click", (e) => {
   const t = e.target.closest(".tab"); if (!t) return;
   if (t.dataset.new) { state.creating = true; state.quotes = false; render(); $("newName").focus(); return; }
-  if (t.dataset.quotes) { state.creating = false; state.quotes = true; render(); return; }
   state.creating = false; state.quotes = false; state.selected = Number(t.dataset.id); render();
 });
 
