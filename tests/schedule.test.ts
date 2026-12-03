@@ -1,4 +1,4 @@
-import { isDue, localParts, formatHour, isValidTimeZone } from "../supabase/functions/scoreboard-bot/schedule.ts";
+import { isDue, localParts, formatHour, isValidTimeZone } from "../supabase/functions/wwg-bot/schedule.ts";
 import assert from "node:assert/strict";
 
 const tz = "America/New_York";

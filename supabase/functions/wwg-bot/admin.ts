@@ -80,9 +80,10 @@ async function run(db: SupabaseClient, b: Any): Promise<Any> {
       return { ok: true };
 
     case "data": {
-      const [boards, scores, guilds] = await Promise.all([
+      const [boards, scores, quotes, guilds] = await Promise.all([
         db.from("sb_boards").select("*").order("name").throwOnError(),
         db.from("sb_scores").select("board_id, user_id, display_name, points").throwOnError(),
+        db.from("sb_quotes").select("id, guild_id, text, added_by_name, created_at").order("created_at", { ascending: false }).throwOnError(),
         discordApi("GET", "/users/@me/guilds"),
       ]);
       const servers = await Promise.all((guilds as Any[]).map(async (g) => {
@@ -99,7 +100,7 @@ async function run(db: SupabaseClient, b: Any): Promise<Any> {
             .sort((x, y) => x.position - y.position).map((c) => ({ id: c.id, name: c.name })),
         };
       }));
-      return { boards: boards.data, scores: scores.data, servers };
+      return { boards: boards.data, scores: scores.data, quotes: quotes.data, servers };
     }
 
     case "create_board": {
@@ -153,6 +154,13 @@ async function run(db: SupabaseClient, b: Any): Promise<Any> {
         reset_weekday: day, reset_hour: hour, reset_tz: tz,
         award_board_id: award, announce_channel_id: b.announce_channel_id ? String(b.announce_channel_id) : null,
       }).eq("id", current.id).throwOnError();
+      return { ok: true };
+    }
+
+    case "delete_quote": {
+      const { data, error } = await db.from("sb_quotes").delete().eq("id", Number(b.id)).select("id");
+      if (error) throw error;
+      if (!data.length) throw new AdminError("That quote doesn't exist anymore.");
       return { ok: true };
     }
 

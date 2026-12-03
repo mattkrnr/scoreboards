@@ -1,9 +1,9 @@
-// Scoreboard bot: a Discord interactions endpoint + weekly auto reset, running as a Supabase Edge Function.
+// WWG bot: a Discord interactions endpoint (scoreboards with weekly auto reset, quote book), running as a Supabase Edge Function.
 // Routes:
-//   POST /scoreboard-bot            Discord interactions (slash commands, autocomplete)
-//   POST /scoreboard-bot/cron       hourly call from pg_cron (needs x-cron-secret header)
-//   GET  /scoreboard-bot/register?secret=...  (re)register slash commands with Discord
-//   POST /scoreboard-bot/admin      hidden admin page API (needs x-admin-password, see admin.ts)
+//   POST /wwg-bot            Discord interactions (slash commands, autocomplete)
+//   POST /wwg-bot/cron       hourly call from pg_cron (needs x-cron-secret header)
+//   GET  /wwg-bot/register?secret=...  (re)register slash commands with Discord
+//   POST /wwg-bot/admin      hidden admin page API (needs x-admin-password, see admin.ts)
 // The cron secret lives in Supabase Vault (sb_cron_secret) and is checked with sb_check_cron_secret().
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
       if (!(await cronSecretOk(req.headers.get("x-cron-secret")))) return new Response("forbidden", { status: 403 });
       return Response.json(await runAutoResets());
     }
-    if (req.method !== "POST") return new Response("Scoreboard bot is running.");
+    if (req.method !== "POST") return new Response("WWG bot is running.");
 
     const body = await req.text();
     if (!verifySignature(body, req.headers.get("x-signature-ed25519"), req.headers.get("x-signature-timestamp"))) {
@@ -193,7 +193,7 @@ async function handleCommand(interaction: Any): Promise<Response> {
 async function runCommand(interaction: Any, name: string, sub: string | undefined, opts: Record<string, Any>, guild: string) {
   switch (name) {
     case "help":
-      return reply({ embeds: [{ title: "Scoreboard bot", color: COLOR, description: HELP }], flags: EPHEMERAL });
+      return reply({ embeds: [{ title: "WWG bot", color: COLOR, description: HELP }], flags: EPHEMERAL });
 
     case "create": {
       const boardName = String(opts.name).trim();
@@ -327,9 +327,31 @@ async function runCommand(interaction: Any, name: string, sub: string | undefine
       });
       return reply({ embeds: [{ title: "📈 Stats", color: COLOR, description: `<@${userId}>\n\n${lines.join("\n")}` }] });
     }
+
+    case "addquote": {
+      const text = String(opts.text ?? "").trim();
+      if (!text) throw new UserError("The quote can't be empty.");
+      const user = interaction.member?.user;
+      const { data, error } = await db.from("sb_quotes").insert({
+        guild_id: guild, text, added_by: user?.id ?? null, added_by_name: displayName(interaction.member, user),
+      }).select("id").single();
+      if (error) throw error;
+      return reply({ content: `💬 Saved quote #${data.id}:\n${quoteBlock(text)}` });
+    }
+
+    case "quote": {
+      const { data, error } = await db.rpc("sb_random_quote", { p_guild: guild });
+      if (error) throw error;
+      const q = (data as Any[])[0];
+      if (!q) return reply({ content: "The quote book is empty. Add one with `/addquote`." });
+      return reply({ embeds: [{ description: quoteBlock(q.text), color: COLOR, footer: { text: `#${q.id}` } }] });
+    }
   }
   throw new UserError("Unknown command. Try `/help`.");
 }
+
+/** Show a (possibly multi-line) quote as a Discord block quote. */
+const quoteBlock = (text: string) => text.split("\n").map((l) => `> ${l}`).join("\n");
 
 async function autoresetCommand(guild: string, sub: string, opts: Record<string, Any>) {
   if (sub === "show") {
@@ -424,6 +446,7 @@ const HELP = [
   "**Points**: `/points add|remove|set` (member or role, decimals OK)",
   "**Resets**: `/reset_scoreboard` · `/autoreset set|off|show` · `/history`",
   "**Stats**: `/stats [user]`: points on every board plus weekly wins",
+  "**Quotes**: `/addquote text:\"hello -Alex\"` saves one · `/quote` posts a random one",
   "",
   "Auto reset only touches the board you set it on. If you give it an award board, the weekly leader " +
     "(ties included) gets +1 there before scores go back to 0.",
