@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Scoreboards · Admin</title>
+<meta name="theme-color" content="#17120f">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔧</text></svg>">
+<style>
+  :root { --bg: #17120f; --panel: #221a15; --panel-2: #2b211b; --line: #3a2d24; --text: #f3ebe4; --muted: #a8988b;
+    --accent: #e8a64a; --danger: #e5625b; --ok: #7fc27f; --radius: 16px; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { padding: max(16px, env(safe-area-inset-top)) 16px 80px; }
+  main { max-width: 720px; margin: 0 auto; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 20px; }
+  h1 { font-size: 28px; margin: 0; letter-spacing: -0.02em; }
+  h1 span { color: var(--accent); }
+  h2 { font-size: 18px; margin: 0 0 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  button, input, select { font: inherit; color: var(--text); }
+  input, select { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #1d140d; font-weight: 600; }
+  button.danger { color: var(--danger); border-color: #5a2a26; }
+  button.ghost { background: none; border-color: transparent; color: var(--muted); }
+  .tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+  .tab { border-radius: 999px; padding: 7px 13px; font-size: 15px; }
+  .tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #1d140d; font-weight: 600; }
+  .tab.new { color: var(--accent); border-style: dashed; }
+  .tabs .divider { width: 1px; align-self: stretch; background: var(--line); margin: 4px; }
+  .rows { display: flex; flex-direction: column; }
+  .row { display: grid; grid-template-columns: 1fr 110px auto auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .row .who { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .who small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+  .row input { width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
+  .row input.changed { border-color: var(--accent); }
+  .add { display: grid; grid-template-columns: 1fr 110px auto; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .field { display: grid; grid-template-columns: 130px 1fr; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .field label { color: var(--muted); font-size: 14px; }
+  .inline { display: flex; gap: 8px; }
+  .inline input { flex: 1; }
+  .switch { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .switch input { width: 20px; height: 20px; accent-color: var(--accent); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+  .check { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
+  .check input { accent-color: var(--accent); }
+  #toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; font-size: 15px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.4); opacity: 0; transition: opacity 0.2s; pointer-events: none; max-width: 90vw; }
+  #toast.show { opacity: 1; }
+  #toast.err { border-color: var(--danger); color: #f5c0c0; }
+  .login { max-width: 360px; margin: 40px auto; }
+  .login input { width: 100%; margin: 12px 0; }
+  .login button { width: 100%; }
+  [hidden] { display: none !important; }
+  @media (max-width: 480px) {
+    .tabs .tab { font-size: 13px; padding: 6px 11px; }
+    .tabs { gap: 6px; }
+    .tabs .divider { flex-basis: 100%; width: auto; height: 1px; margin: 2px 0; }
+    .row { grid-template-columns: 1fr 90px auto auto; }
+    .field { grid-template-columns: 1fr; gap: 4px; }
+    .add { grid-template-columns: 1fr 90px auto; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Score<span>boards</span> admin</h1>
+    <button class="ghost" id="logout" hidden>Log out</button>
+  </header>
+
+  <section class="card login" id="loginCard" hidden>
+    <h2>🔒 Admin</h2>
+    <form id="loginForm">
+      <input type="password" id="pw" placeholder="Admin password" autocomplete="current-password" required>
+      <button class="primary" type="submit">Unlock</button>
+    </form>
+    <p class="muted" id="loginMsg"></p>
+  </section>
+
+  <div id="app" hidden>
+    <nav class="tabs" id="tabs"></nav>
+
+    <section class="card" id="newCard" hidden>
+      <h2>New board</h2>
+      <form class="inline" id="newForm">
+        <input id="newName" placeholder="Board name" maxlength="50" required>
+        <button class="primary" type="submit">Create</button>
+      </form>
+    </section>
+
+    <div id="boardView"></div>
+  </div>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+const API = "https://lvaxrikegqknfkzrvmbr.supabase.co/functions/v1/scoreboard-bot/admin";
+const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const state = { data: null, selected: null, creating: false };
+let password = null;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const hour12 = (h) => `${h % 12 === 0 ? 12 : h % 12}:00 ${h < 12 ? "AM" : "PM"}`;
+const store = {
+  get() { try { return localStorage.getItem("sb_admin_pw"); } catch { return null; } },
+  set(v) { try { v ? localStorage.setItem("sb_admin_pw", v) : localStorage.removeItem("sb_admin_pw"); } catch {} },
+};
+
+let toastTimer;
+function toast(msg, isError = false) {
+  const t = $("toast");
+  t.textContent = msg; t.className = "show" + (isError ? " err" : "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.className = ""), isError ? 5000 : 2200);
+}
+
+async function api(action, payload = {}) {
+  const res = await fetch(API, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-password": password ?? "" },
+    body: JSON.stringify({ action, ...payload }),
+  });
+  let body = {};
+  try { body = await res.json(); } catch {}
+  if (res.status === 401) { logout(body.error || "Wrong password."); throw new Error("unauthorized"); }
+  if (!res.ok) throw new Error(body.error || `Request failed (${res.status})`);
+  return body;
+}
+
+// ---------- login ----------
+function showLogin(msg = "") {
+  $("app").hidden = true; $("logout").hidden = true; $("loginCard").hidden = false;
+  $("loginMsg").textContent = msg; $("pw").value = ""; $("pw").focus();
+}
+function logout(msg = "") { password = null; store.set(null); showLogin(msg); }
+$("logout").onclick = () => logout();
+$("loginForm").onsubmit = async (e) => {
+  e.preventDefault();
+  password = $("pw").value;
+  $("loginMsg").textContent = "Checking…";
+  try { await api("check"); store.set(password); await start(); }
+  catch (err) { if (err.message !== "unauthorized") $("loginMsg").textContent = err.message; }
+};
+
+async function start() {
+  $("loginCard").hidden = true; $("app").hidden = false; $("logout").hidden = false;
+  await reload();
+}
+
+async function reload() {
+  try {
+    state.data = await api("data");
+    const ids = state.data.boards.map((b) => b.id);
+    if (!ids.includes(state.selected)) state.selected = groupBoards(state.data.boards).linked[0]?.id ?? ids[0] ?? null;
+    render();
+  } catch (err) { if (err.message !== "unauthorized") toast(err.message, true); }
+}
+
+// Same grouping as the public page: weekly boards and their award boards first, then the rest.
+function groupBoards(boards) {
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+  const linked = [];
+  for (const b of boards.filter((x) => x.reset_weekday !== null || x.award_board_id !== null).sort(byName)) {
+    if (!linked.includes(b)) linked.push(b);
+    const award = boards.find((x) => x.id === b.award_board_id);
+    if (award && !linked.includes(award)) linked.push(award);
+  }
+  return { linked, others: boards.filter((b) => !linked.includes(b)).sort(byName) };
+}
+
+// ---------- render ----------
+function render() {
+  const { boards } = state.data;
+  const { linked, others } = groupBoards(boards);
+  const tab = (b) => `<button class="tab" aria-selected="${!state.creating && b.id === state.selected}" data-id="${b.id}">${esc(b.name)}</button>`;
+  $("tabs").innerHTML = linked.map(tab).join("") +
+    (linked.length && others.length ? `<span class="divider"></span>` : "") + others.map(tab).join("") +
+    `<button class="tab new" data-new="1">+ New board</button>`;
+  $("newCard").hidden = !state.creating;
+  const board = boards.find((b) => b.id === state.selected);
+  $("boardView").innerHTML = state.creating || !board ? (boards.length ? "" : `<p class="muted">No boards yet.</p>`) : boardHtml(board);
+}
+
+function server() { return state.data.servers[0] ?? { members: [], channels: [] }; }
+
+function boardHtml(board) {
+  const { boards, scores } = state.data;
+  const rows = scores.filter((s) => s.board_id === board.id)
+    .map((s) => ({ ...s, points: Number(s.points) }))
+    .sort((a, b) => b.points - a.points || String(a.display_name).localeCompare(String(b.display_name)));
+  const members = server().members;
+  const onBoard = new Set(rows.map((r) => r.user_id));
+  const nameOf = (id) => members.find((m) => m.id === id);
+  const addable = members.filter((m) => !onBoard.has(m.id));
+
+  const scoreRows = rows.map((r) => {
+    const m = nameOf(r.user_id);
+    return `<div class="row" data-user="${r.user_id}">
+      <div class="who">${esc(r.display_name || m?.name || "Unknown")}${m ? `<small>@${esc(m.username)}</small>` : ""}</div>
+      <input type="number" step="any" inputmode="decimal" value="${r.points}" data-orig="${r.points}" aria-label="Points">
+      <button class="primary" data-save disabled>Save</button>
+      <button class="ghost" data-remove title="Remove from board" aria-label="Remove">✕</button>
+    </div>`;
+  }).join("") || `<p class="muted">Nobody on this board yet.</p>`;
+
+  const on = board.reset_weekday !== null;
+  const dayOpts = DAYS.map((d, i) => `<option value="${i}" ${board.reset_weekday === i ? "selected" : ""}>${d}</option>`).join("");
+  const hourOpts = [...Array(24).keys()].map((h) => `<option value="${h}" ${(board.reset_hour ?? 23) === h ? "selected" : ""}>${hour12(h)}</option>`).join("");
+  const chanOpts = `<option value="">Don't post</option>` + server().channels
+    .map((c) => `<option value="${c.id}" ${board.announce_channel_id === c.id ? "selected" : ""}># ${esc(c.name)}</option>`).join("");
+  const awardOpts = `<option value="">None</option>` + boards.filter((b) => b.id !== board.id)
+    .map((b) => `<option value="${b.id}" ${board.award_board_id === b.id ? "selected" : ""}>${esc(b.name)}</option>`).join("");
+
+  return `
+  <section class="card">
+    <h2>📊 Scores</h2>
+    <div class="rows" id="rows">${scoreRows}</div>
+    <form class="add" id="addForm">
+      <select id="addWho" aria-label="Person">${addable.length
+        ? `<option value="">Add someone…</option>` + addable.map((m) => `<option value="${m.id}">${esc(m.name)} (@${esc(m.username)})</option>`).join("")
+        : `<option value="">Everyone's on this board</option>`}</select>
+      <input type="number" step="any" inputmode="decimal" id="addPts" value="0" aria-label="Points">
+      <button class="primary" type="submit" ${addable.length ? "" : "disabled"}>Add</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>⏰ Weekly reset</h2>
+    <label class="switch"><input type="checkbox" id="rsOn" ${on ? "checked" : ""}> Reset this board automatically</label>
+    <div id="rsFields" ${on ? "" : "hidden"}>
+      <div class="field"><label for="rsDay">Day</label><select id="rsDay">${dayOpts}</select></div>
+      <div class="field"><label for="rsHour">Time</label><select id="rsHour">${hourOpts}</select></div>
+      <div class="field"><label for="rsTz">Time zone</label><input id="rsTz" value="${esc(board.reset_tz || "America/New_York")}"></div>
+    </div>
+    <div class="field"><label for="rsAward">Winner gets +1 on</label><select id="rsAward">${awardOpts}</select></div>
+    <div class="field"><label for="rsChan">Post results in</label><select id="rsChan">${chanOpts}</select></div>
+    <p class="muted">At the reset, the leader (everyone tied for first) gets +1 on the award board, the week is saved to history, and scores go back to 0.</p>
+    <div class="actions"><button class="primary" id="rsSave">Save schedule</button></div>
+  </section>
+
+  <section class="card">
+    <h2>✏️ Board</h2>
+    <form class="inline" id="renameForm">
+      <input id="renameInput" value="${esc(board.name)}" maxlength="50" required aria-label="Board name">
+      <button type="submit">Rename</button>
+    </form>
+    <div class="actions" style="margin-top:14px">
+      <button class="danger" id="resetNow">Reset to 0 now</button>
+      <label class="check"><input type="checkbox" id="resetAward" ${board.award_board_id ? "" : "disabled"}> give leader +1 on award board</label>
+    </div>
+    <div class="actions" style="margin-top:10px"><button class="danger" id="deleteBoard">Delete board</button></div>
+  </section>`;
+}
+
+// ---------- events ----------
+$("tabs").addEventListener("click", (e) => {
+  const t = e.target.closest(".tab"); if (!t) return;
+  if (t.dataset.new) { state.creating = true; render(); $("newName").focus(); return; }
+  state.creating = false; state.selected = Number(t.dataset.id); render();
+});
+
+$("newForm").onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const { board } = await api("create_board", { guild_id: server().id, name: $("newName").value });
+    $("newName").value = ""; state.creating = false; state.selected = board.id;
+    toast(`Created ${board.name}`); await reload();
+  } catch (err) { if (err.message !== "unauthorized") toast(err.message, true); }
+};
+
+const view = $("boardView");
+view.addEventListener("input", (e) => {
+  if (e.target.id === "rsOn") return;
+  const row = e.target.closest(".row"); if (!row) return;
+  const input = row.querySelector("input");
+  const changed = input.value !== input.dataset.orig;
+  input.classList.toggle("changed", changed);
+  row.querySelector("[data-save]").disabled = !changed;
+});
+view.addEventListener("change", (e) => { if (e.target.id === "rsOn") $("rsFields").hidden = !e.target.checked; });
+view.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.closest(".row")) { e.preventDefault(); e.target.closest(".row").querySelector("[data-save]").click(); }
+});
+
+view.addEventListener("click", async (e) => {
+  const board = state.data?.boards.find((b) => b.id === state.selected);
+  if (!board) return;
+  const row = e.target.closest(".row");
+  try {
+    if (e.target.matches("[data-save]") && row) {
+      const s = state.data.scores.find((x) => x.board_id === board.id && x.user_id === row.dataset.user);
+      await api("set_score", { board_id: board.id, user_id: row.dataset.user, display_name: s?.display_name, points: row.querySelector("input").value });
+      toast("Saved"); await reload();
+    } else if (e.target.matches("[data-remove]") && row) {
+      const name = row.querySelector(".who").firstChild.textContent;
+      if (!confirm(`Remove ${name} from ${board.name}?`)) return;
+      await api("remove_member", { board_id: board.id, user_id: row.dataset.user });
+      toast(`Removed ${name}`); await reload();
+    } else if (e.target.id === "rsSave") {
+      await api("set_schedule", {
+        id: board.id, enabled: $("rsOn").checked, reset_weekday: $("rsDay").value, reset_hour: $("rsHour").value,
+        reset_tz: $("rsTz").value.trim(), award_board_id: $("rsAward").value || null, announce_channel_id: $("rsChan").value || null,
+      });
+      toast("Schedule saved"); await reload();
+    } else if (e.target.id === "resetNow") {
+      const award = $("resetAward").checked;
+      if (!confirm(`Reset ${board.name} to 0 now?${award ? " The leader gets +1 on the award board." : ""} This week's standings are saved to history.`)) return;
+      await api("reset_now", { id: board.id, award });
+      toast(`${board.name} reset`); await reload();
+    } else if (e.target.id === "deleteBoard") {
+      if (prompt(`This deletes ${board.name} and its history for good. Type the board name to confirm.`) !== board.name) return;
+      await api("delete_board", { id: board.id });
+      toast(`Deleted ${board.name}`); state.selected = null; await reload();
+    }
+  } catch (err) { if (err.message !== "unauthorized") toast(err.message, true); }
+});
+
+view.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const board = state.data.boards.find((b) => b.id === state.selected);
+  try {
+    if (e.target.id === "addForm") {
+      const id = $("addWho").value;
+      if (!id) return toast("Pick someone first", true);
+      const m = server().members.find((x) => x.id === id);
+      await api("set_score", { board_id: board.id, user_id: id, display_name: m?.name, points: $("addPts").value });
+      toast(`Added ${m?.name}`); await reload();
+    } else if (e.target.id === "renameForm") {
+      await api("rename_board", { id: board.id, name: $("renameInput").value });
+      toast("Renamed"); await reload();
+    }
+  } catch (err) { if (err.message !== "unauthorized") toast(err.message, true); }
+});
+
+// ---------- boot ----------
+password = store.get();
+if (password) start(); else showLogin();
+</script>
+</body>
+</html>
