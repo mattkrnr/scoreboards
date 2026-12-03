@@ -336,7 +336,7 @@ async function runCommand(interaction: Any, name: string, sub: string | undefine
         guild_id: guild, text, added_by: user?.id ?? null, added_by_name: displayName(interaction.member, user),
       }).select("id").single();
       if (error) throw error;
-      return reply({ content: `💬 Saved quote #${data.id}:\n${quoteBlock(text)}` });
+      return reply({ content: `${quoteBig(text)}\n-# 💬 Saved as quote #${data.id}` });
     }
 
     case "quote": {
@@ -344,14 +344,16 @@ async function runCommand(interaction: Any, name: string, sub: string | undefine
       if (error) throw error;
       const q = (data as Any[])[0];
       if (!q) return reply({ content: "The quote book is empty. Add one with `/addquote`." });
-      return reply({ embeds: [{ description: quoteBlock(q.text), color: COLOR, footer: { text: `#${q.id}` } }] });
+      return reply({ content: `${quoteBig(q.text)}\n-# #${q.id}` });
     }
   }
   throw new UserError("Unknown command. Try `/help`.");
 }
 
-/** Show a (possibly multi-line) quote as a Discord block quote. */
-const quoteBlock = (text: string) => text.split("\n").map((l) => `> ${l}`).join("\n");
+/** Show a quote big: heading text for short quotes, bold for long ones (headings get hard to read). */
+const quoteBig = (text: string) => text.length <= 200
+  ? text.split("\n").map((l) => (l.trim() ? `## ${l}` : "")).join("\n")
+  : `**${text}**`;
 
 async function autoresetCommand(guild: string, sub: string, opts: Record<string, Any>) {
   if (sub === "show") {
