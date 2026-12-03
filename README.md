@@ -66,13 +66,13 @@ Server admins can change that in *Server Settings → Integrations → (bot)*. E
 - Tests: `node --experimental-strip-types tests/schedule.test.ts`
 
 ## Website (view only)
-`docs/index.html` is a single static page for GitHub Pages: tabs for each board, live standings, a countdown to the next reset,
+`index.html` is a single static page for GitHub Pages: tabs for each board, live standings, a countdown to the next reset,
 weekly wins and past weeks. It refreshes every minute. Add `?demo` to the URL to see it with sample data.
 
 Setup:
 1. Run `supabase/migrations/003_public_read.sql`. It allows **reads only**; the site can't change anything.
-2. Repo **Settings → Pages**: deploy from branch `main`, folder `/docs`.
+2. Repo **Settings → Pages**: deploy from branch `main`, folder `/ (root)`.
 3. If the bot lives in a different Supabase project, update `SUPABASE_URL` / `SUPABASE_KEY` at the top of the script
    (use the project's *publishable* key, which is safe to put in a web page).
 
-Link a specific board with `#name`, e.g. `…/scoreboards/#caffeination`.
+Link a specific board with `#name`, e.g. `…/scoreboards/#caffeination`. `help.html` explains the commands for everyone in the server.
