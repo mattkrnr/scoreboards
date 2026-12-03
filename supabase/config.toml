@@ -1,0 +1,4 @@
+# Discord calls the bot directly, so it can't send a Supabase JWT.
+# Requests are authenticated by Discord's signature check (and the cron secret) instead.
+[functions.scoreboard-bot]
+verify_jwt = false
