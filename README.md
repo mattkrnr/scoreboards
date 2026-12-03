@@ -35,20 +35,18 @@ Discord sends commands to a web endpoint, so the bot doesn't need a server that'
    | `DISCORD_APP_ID` | Application ID |
    | `DISCORD_PUBLIC_KEY` | Public Key |
    | `DISCORD_BOT_TOKEN` | Bot token |
-   | `CRON_SECRET` | any long random string you make up |
 
-### 3. Connect Discord to the function
-1. Register the slash commands by opening this in a browser:
-   `https://<project-ref>.supabase.co/functions/v1/scoreboard-bot/register?secret=<CRON_SECRET>`
-   It should say "Registered 12 commands ✅".
-2. In the Developer Portal → **General Information**, set **Interactions Endpoint URL** to
+### 3. Scheduler and commands
+Fill in the project ref in `supabase/migrations/002_cron.sql` and run it. It turns on the hourly scheduler and
+generates the cron secret inside Vault. Then run the commented-out `net.http_get` at the bottom of that file to
+register the slash commands (`select * from net._http_response` should say "Registered 12 commands ✅").
+
+### 4. Connect Discord to the function
+1. In the Developer Portal → **General Information**, set **Interactions Endpoint URL** to
    `https://<project-ref>.supabase.co/functions/v1/scoreboard-bot` and save. Discord pings it to check the signature.
-3. Invite the bot:
+2. Invite the bot:
    `https://discord.com/oauth2/authorize?client_id=<APP_ID>&scope=bot+applications.commands&permissions=19456`
    (View Channels + Send Messages + Embed Links)
-
-### 4. Turn on the hourly scheduler
-Fill in the two placeholders in `supabase/migrations/002_cron.sql` and run it in the SQL editor.
 
 ### 5. In Discord
 ```

@@ -2,7 +2,8 @@
 // Routes:
 //   POST /scoreboard-bot            Discord interactions (slash commands, autocomplete)
 //   POST /scoreboard-bot/cron       hourly call from pg_cron (needs x-cron-secret header)
-//   GET  /scoreboard-bot/register?secret=CRON_SECRET   (re)register slash commands with Discord
+//   GET  /scoreboard-bot/register?secret=...  (re)register slash commands with Discord
+// The cron secret lives in Supabase Vault (sb_cron_secret) and is checked with sb_check_cron_secret().
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { COMMANDS } from "./commands.ts";
@@ -27,18 +28,24 @@ type Any = any;
 
 class UserError extends Error {}
 
+async function cronSecretOk(secret: string | null): Promise<boolean> {
+  if (!secret) return false;
+  const { data, error } = await db.rpc("sb_check_cron_secret", { p_secret: secret });
+  return !error && data === true;
+}
+
 // ---------- HTTP entry ----------
 
 Deno.serve(async (req) => {
   const url = new URL(req.url);
   try {
     if (url.pathname.endsWith("/register")) {
-      if (url.searchParams.get("secret") !== Deno.env.get("CRON_SECRET")) return new Response("forbidden", { status: 403 });
+      if (!(await cronSecretOk(url.searchParams.get("secret")))) return new Response("forbidden", { status: 403 });
       const result = await registerCommands(COMMANDS);
       return new Response(`Registered ${result.length} commands ✅`);
     }
     if (url.pathname.endsWith("/cron")) {
-      if (req.headers.get("x-cron-secret") !== Deno.env.get("CRON_SECRET")) return new Response("forbidden", { status: 403 });
+      if (!(await cronSecretOk(req.headers.get("x-cron-secret")))) return new Response("forbidden", { status: 403 });
       return Response.json(await runAutoResets());
     }
     if (req.method !== "POST") return new Response("Scoreboard bot is running.");
