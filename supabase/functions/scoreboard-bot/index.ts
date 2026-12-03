@@ -8,7 +8,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { COMMANDS } from "./commands.ts";
 import {
-  displayName, editOriginal, membersWithRole, Person, registerCommands, sendMessage, verifySignature,
+  discordApi, displayName, editOriginal, membersWithRole, Person, registerCommands, sendMessage, verifySignature,
 } from "./discord.ts";
 import { DAYS, formatHour, isDue, isValidTimeZone } from "./schedule.ts";
 
@@ -43,6 +43,22 @@ Deno.serve(async (req) => {
       if (!(await cronSecretOk(url.searchParams.get("secret")))) return new Response("forbidden", { status: 403 });
       const result = await registerCommands(COMMANDS);
       return new Response(`Registered ${result.length} commands ✅`);
+    }
+    if (url.pathname.endsWith("/members")) {
+      // Admin helper: servers the bot is in, with their members (for backfilling scores by name).
+      if (!(await cronSecretOk(url.searchParams.get("secret")))) return new Response("forbidden", { status: 403 });
+      const guilds: Any[] = await discordApi("GET", "/users/@me/guilds");
+      const out = [];
+      for (const g of guilds) {
+        const members: Any[] = await discordApi("GET", `/guilds/${g.id}/members?limit=1000`);
+        out.push({
+          guild_id: g.id, guild_name: g.name,
+          members: members.filter((m) => !m.user.bot).map((m) => ({
+            id: m.user.id, username: m.user.username, global_name: m.user.global_name, nick: m.nick,
+          })),
+        });
+      }
+      return Response.json(out);
     }
     if (url.pathname.endsWith("/cron")) {
       if (!(await cronSecretOk(req.headers.get("x-cron-secret")))) return new Response("forbidden", { status: 403 });

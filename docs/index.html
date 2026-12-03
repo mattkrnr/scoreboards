@@ -21,6 +21,8 @@
   header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 8px 0 20px; }
   h1 { font-size: 28px; margin: 0; letter-spacing: -0.02em; }
   h1 span { color: var(--accent); }
+  .back { color: var(--muted); text-decoration: none; margin-right: 10px; font-weight: 400; }
+  .back:hover { color: var(--accent); }
   .updated { color: var(--muted); font-size: 13px; }
   .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 16px; scrollbar-width: none; }
   .tabs::-webkit-scrollbar { display: none; }
@@ -66,7 +68,7 @@
 <body>
 <main>
   <header>
-    <h1>Score<span>boards</span></h1>
+    <h1><a class="back" id="back" href="/" aria-label="Back to Matt's Apps" hidden>←</a>Score<span>boards</span></h1>
     <div class="updated" id="updated"></div>
   </header>
   <div id="banner"></div>
@@ -83,6 +85,8 @@ const REFRESH_MS = 60_000;
 
 const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 const DEMO = new URLSearchParams(location.search).has("demo");
+// Opened from the Matt's Apps homepage: show a back arrow (the param stays so reloads keep it).
+if (new URLSearchParams(location.search).get("from") === "home") document.getElementById("back").hidden = false;
 const state = { boards: [], scores: [], history: [], selected: null };
 
 const $ = (id) => document.getElementById(id);
