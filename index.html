@@ -63,6 +63,7 @@
   .banner { background: #3a2a12; border: 1px solid #6b4a1c; color: #f5d9a8; border-radius: 12px; padding: 10px 14px; font-size: 14px; margin-bottom: 16px; }
   .error { background: #3a1616; border-color: #6b2a2a; color: #f5c0c0; }
   footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 28px; }
+  footer a { color: var(--accent); }
 </style>
 </head>
 <body>
@@ -74,7 +75,7 @@
   <div id="banner"></div>
   <nav class="tabs" id="tabs" role="tablist"></nav>
   <section id="view"></section>
-  <footer>View only · scores change in Discord</footer>
+  <footer>View only · scores change in Discord · <a href="help.html" id="helpLink">How it works</a></footer>
 </main>
 
 <script>
@@ -86,7 +87,7 @@ const REFRESH_MS = 60_000;
 const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 const DEMO = new URLSearchParams(location.search).has("demo");
 // Opened from the Matt's Apps homepage: show a back arrow (the param stays so reloads keep it).
-if (new URLSearchParams(location.search).get("from") === "home") document.getElementById("back").hidden = false;
+if (new URLSearchParams(location.search).get("from") === "home") { document.getElementById("back").hidden = false; document.getElementById("helpLink").href = "help.html?from=home"; }
 const state = { boards: [], scores: [], history: [], selected: null };
 
 const $ = (id) => document.getElementById(id);
