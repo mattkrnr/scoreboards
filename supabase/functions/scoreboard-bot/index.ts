@@ -3,6 +3,7 @@
 //   POST /scoreboard-bot            Discord interactions (slash commands, autocomplete)
 //   POST /scoreboard-bot/cron       hourly call from pg_cron (needs x-cron-secret header)
 //   GET  /scoreboard-bot/register?secret=...  (re)register slash commands with Discord
+//   POST /scoreboard-bot/admin      hidden admin page API (needs x-admin-password, see admin.ts)
 // The cron secret lives in Supabase Vault (sb_cron_secret) and is checked with sb_check_cron_secret().
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -11,6 +12,7 @@ import {
   discordApi, displayName, editOriginal, membersWithRole, Person, registerCommands, sendMessage, verifySignature,
 } from "./discord.ts";
 import { DAYS, formatHour, isDue, isValidTimeZone } from "./schedule.ts";
+import { handleAdmin } from "./admin.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -39,6 +41,7 @@ async function cronSecretOk(secret: string | null): Promise<boolean> {
 Deno.serve(async (req) => {
   const url = new URL(req.url);
   try {
+    if (url.pathname.endsWith("/admin")) return await handleAdmin(req, db);
     if (url.pathname.endsWith("/register")) {
       if (!(await cronSecretOk(url.searchParams.get("secret")))) return new Response("forbidden", { status: 403 });
       const result = await registerCommands(COMMANDS);
